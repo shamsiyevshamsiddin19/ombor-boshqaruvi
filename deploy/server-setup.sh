@@ -138,7 +138,7 @@ sudo systemctl enable wms >/dev/null
 mkdir -p "$APP_ROOT/backups"
 (
   crontab -l 2>/dev/null | grep -v '# wms-managed'
-  echo "0 2 * * * $APP_ROOT/app/deploy/backup.sh >> /var/log/wms-backup.log 2>&1 # wms-managed"
+  echo "0 2 * * * $APP_ROOT/app/deploy/backup.sh >> $APP_ROOT/backups/backup.log 2>&1 # wms-managed"
   echo "*/5 * * * * $APP_ROOT/app/deploy/watchdog.sh # wms-managed"
 ) | crontab -
 
