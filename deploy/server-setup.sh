@@ -29,6 +29,18 @@ if ((${#need[@]})); then
 fi
 sudo systemctl enable --now postgresql nginx >/dev/null
 
+# Ubuntu's postgresql.service ships with Restart=no: if the server ever crashes,
+# it stays down silently until someone notices. Make it self-heal like wms.service.
+sudo mkdir -p /etc/systemd/system/postgresql.service.d
+sudo tee /etc/systemd/system/postgresql.service.d/override.conf >/dev/null <<'EOF'
+[Service]
+Restart=on-failure
+RestartSec=5
+StartLimitIntervalSec=300
+StartLimitBurst=5
+EOF
+sudo systemctl daemon-reload
+
 # --- Directories -------------------------------------------------------------------
 sudo mkdir -p "$APP_ROOT/releases"
 sudo chown "$APP_USER:$APP_USER" "$APP_ROOT" "$APP_ROOT/releases"
@@ -86,26 +98,49 @@ if [ "$db_exists" != 1 ]; then
 fi
 
 # --- systemd service ---------------------------------------------------------------
+# Resilience notes:
+# - StartLimitIntervalSec/Burst: stop retrying after 5 crashes in 5 minutes instead of
+#   spinning forever (systemctl status then shows "start-limit-hit" — a clear signal
+#   something is actually broken, rather than a silent crash-restart-crash loop).
+# - --max-requests: recycles each worker after ~500 requests (jittered) so a slow
+#   memory leak in one worker can't starve this small VM over days of uptime.
+# - OOMScoreAdjust: makes the OOM killer reap this process before PostgreSQL if the
+#   box ever runs out of memory — gunicorn restarts cleanly, a killed database does not.
 sudo tee /etc/systemd/system/wms.service >/dev/null <<EOF
 [Unit]
 Description=Mebel Ombori WMS (Django + gunicorn)
 After=network.target postgresql.service
 Wants=postgresql.service
+StartLimitIntervalSec=300
+StartLimitBurst=5
 
 [Service]
 User=$APP_USER
 Group=$APP_USER
 WorkingDirectory=$APP_ROOT/app
 EnvironmentFile=$ENV_FILE
-ExecStart=$APP_ROOT/venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:$APP_PORT --workers 2 --timeout 60 --access-logfile -
+ExecStart=$APP_ROOT/venv/bin/gunicorn config.wsgi:application --bind 127.0.0.1:$APP_PORT --workers 2 --timeout 60 --graceful-timeout 30 --max-requests 500 --max-requests-jitter 50 --access-logfile -
 Restart=always
 RestartSec=3
+OOMScoreAdjust=500
 
 [Install]
 WantedBy=multi-user.target
 EOF
 sudo systemctl daemon-reload
 sudo systemctl enable wms >/dev/null
+
+# --- Backup + health watchdog (cron) ------------------------------------------------
+# Both scripts are run from $APP_ROOT/app, a symlink to the current release, so they
+# pick up fixes from the repo on the next deploy without touching this setup again.
+# "# wms-managed" tags the lines this script owns, so re-running it replaces them
+# instead of duplicating — everything else already in the user's crontab is kept.
+mkdir -p "$APP_ROOT/backups"
+(
+  crontab -l 2>/dev/null | grep -v '# wms-managed'
+  echo "0 2 * * * $APP_ROOT/app/deploy/backup.sh >> /var/log/wms-backup.log 2>&1 # wms-managed"
+  echo "*/5 * * * * $APP_ROOT/app/deploy/watchdog.sh # wms-managed"
+) | crontab -
 
 # --- manage.py helper --------------------------------------------------------------
 sudo tee /usr/local/bin/wms-manage >/dev/null <<EOF
