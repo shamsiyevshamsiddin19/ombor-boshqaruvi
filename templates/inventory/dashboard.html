@@ -7,7 +7,7 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div class="min-w-0">
     <h1 class="font-bold text-[24px] leading-8 lg:text-[32px] lg:leading-10">{% translate "Panel" %}</h1>
-    <p class="mt-1" style="font-size:15px">
+    <p class="mt-1 hidden sm:block" style="font-size:15px">
       {% if low_count %}<span class="font-medium text-negative">{% blocktranslate count n=low_count %}{{ n }} ta material minimal qoldiqdan kam{% plural %}{{ n }} ta material minimal qoldiqdan kam{% endblocktranslate %}</span> <span class="text-muted">{% translate "— xarid ro'yxati pastda." %}</span>
       {% else %}<span class="text-muted">{% translate "Barcha materiallar minimal qoldiqdan yuqori." %}</span>{% endif %}
     </p>

@@ -5,7 +5,7 @@
 <div class="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
   <div>
     <h1 class="font-bold text-[24px] leading-8 lg:text-[30px] lg:leading-9 text-ink">{% translate "Ishchilar" %}</h1>
-    <p class="mt-0.5 text-muted" style="font-size:14px">
+    <p class="mt-0.5 hidden text-muted sm:block" style="font-size:14px">
       {% translate "Hisoblar, kasblar va kirish huquqi" %} · <span class="num font-medium text-ink">{{ page_obj.paginator.count }}</span> {% blocktranslate count n=page_obj.paginator.count %}ta hisob{% plural %}ta hisob{% endblocktranslate %}
     </p>
   </div>

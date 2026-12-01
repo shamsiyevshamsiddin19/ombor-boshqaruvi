@@ -4,7 +4,7 @@
 {% block content %}
 <a href="{% url 'users:user_list' %}" class="inline-flex items-center gap-1.5 text-muted hover:text-ink">{% icon "back" %} {% translate "Ishchilar" %}</a>
 <h1 class="mt-3 font-bold text-[24px] leading-8 lg:text-[32px] lg:leading-10">{% translate "Yangi kasb" %}</h1>
-<p class="mt-1 text-muted" style="font-size:15px">{% translate "Qo'shilgach, ishchilar ro'yxatdan o'tishda shu kasbni tanlay oladi. Materiallarda ham shu kasbni belgilang." %}</p>
+<p class="mt-1 hidden text-muted sm:block" style="font-size:15px">{% translate "Qo'shilgach, ishchilar ro'yxatdan o'tishda shu kasbni tanlay oladi. Materiallarda ham shu kasbni belgilang." %}</p>
 
 <div class="mt-6 grid items-start gap-6 lg:grid-cols-12">
   <form method="post" class="panel form-stack p-5 sm:p-6 lg:col-span-7" novalidate>

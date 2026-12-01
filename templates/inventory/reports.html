@@ -6,7 +6,11 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
     <h1 class="font-bold text-[24px] leading-8 lg:text-[32px] lg:leading-10">{% translate "Oylik hisobot" %}</h1>
-    <p class="mt-1 text-sm text-muted">{% if filter_form.month.errors %}{{ filter_form.month.errors|striptags }}{% elif f.month %}{{ f.month|date:"F Y" }}{% else %}{% translate "Barcha davr" %}{% endif %}</p>
+    {% if filter_form.month.errors %}
+    <p class="mt-1 text-sm text-negative">{{ filter_form.month.errors|striptags }}</p>
+    {% else %}
+    <p class="mt-1 hidden text-sm text-muted sm:block">{% if f.month %}{{ f.month|date:"F Y" }}{% else %}{% translate "Barcha davr" %}{% endif %}</p>
+    {% endif %}
   </div>
   <div class="flex items-center gap-2">
     <a href="{% url 'inventory:reports_export' %}?{{ export_query }}" class="btn btn-secondary">{% icon "download" %} {% translate "CSV yuklab olish" %}</a>

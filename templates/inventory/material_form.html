@@ -18,7 +18,7 @@
     <h1 class="mt-1 font-bold text-[24px] leading-8 lg:text-[30px] lg:leading-9 text-ink">
       {% if material %}{{ material.name }}{% else %}{% translate "Yangi material" %}{% endif %}
     </h1>
-    <p class="mt-0.5 text-muted" style="font-size:14px">
+    <p class="mt-0.5 hidden text-muted sm:block" style="font-size:14px">
       {% if material %}
         {% blocktranslate with price=material.unit_price_usd|usd:4 unit=material.unit_short %}Narx kirim orqali o'rtacha hisoblanadi: hozir {{ price }} / {{ unit }}{% endblocktranslate %}
       {% else %}

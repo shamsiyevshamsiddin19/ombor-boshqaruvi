@@ -6,7 +6,7 @@
 <div class="flex flex-wrap items-end justify-between gap-4">
   <div>
     <h1 class="font-bold text-[24px] leading-8 lg:text-[32px] lg:leading-10">{% translate "Qo'shimcha xarajatlar" %}</h1>
-    <p class="mt-1 text-muted" style="font-size:15px">
+    <p class="mt-1 hidden text-muted sm:block" style="font-size:15px">
       {% if f.month %}{{ f.month|month_name|capfirst }} {{ f.month|date:"Y" }}{% else %}{% translate "Barcha davr" %}{% endif %}
       · {% translate "nalog, produkta, stanok va boshqa xarajatlar" %}
     </p>
