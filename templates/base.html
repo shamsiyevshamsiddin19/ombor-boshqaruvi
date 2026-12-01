@@ -11,6 +11,7 @@
   <link rel="icon" type="image/png" sizes="32x32" href="{% static 'img/favicon-32x32.png' %}">
   <link rel="icon" type="image/png" sizes="192x192" href="{% static 'img/favicon-192x192.png' %}">
   <link rel="apple-touch-icon" href="{% static 'img/profur-icon.png' %}">
+  <link rel="manifest" href="{% static 'manifest.json' %}">
   <link rel="preload" href="{% static 'fonts/dm-sans-latin-400-normal.woff2' %}" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="{% static 'css/app.css' %}">
   <link rel="stylesheet" href="{% static 'css/inventory-interactions.css' %}">
@@ -414,6 +415,12 @@
       });
     });
   })();
+
+  if ('serviceWorker' in navigator) {
+    window.addEventListener('load', function () {
+      navigator.serviceWorker.register('{% url "sw_js" %}');
+    });
+  }
 </script>
 </body>
 </html>

@@ -33,6 +33,18 @@ def sitemap_xml(request):
     return HttpResponse(body, content_type="application/xml; charset=utf-8")
 
 
+def service_worker_js(request):
+    """Served at the root (not /static/) so its default scope covers the whole app,
+    not just /static/. Caches nothing; exists only so the browser offers "Install app"."""
+    body = (
+        'self.addEventListener("install", () => self.skipWaiting());\n'
+        'self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));\n'
+    )
+    response = HttpResponse(body, content_type="application/javascript; charset=utf-8")
+    response["Service-Worker-Allowed"] = "/"
+    return response
+
+
 def healthz(request):
     try:
         connection.ensure_connection()
@@ -43,6 +55,7 @@ def healthz(request):
 
 urlpatterns = [
     path("healthz/", healthz, name="healthz"),
+    path("sw.js", service_worker_js, name="sw_js"),
     path("robots.txt", robots_txt, name="robots_txt"),
     path("sitemap.xml", sitemap_xml, name="sitemap"),
     # Django's built-in admin is kept for superusers / data fixes; day-to-day
