@@ -22,6 +22,8 @@ urlpatterns = [
     path("admin-dashboard/kirim/", views.KirimView.as_view(), name="kirim"),
     path("admin-dashboard/expenses/", views.ExpenseListCreateView.as_view(), name="expenses"),
     path("admin-dashboard/expenses/export.csv", views.ExpenseExportView.as_view(), name="expenses_export"),
+    path("admin-dashboard/expenses/export.pdf", views.ExpensePdfExportView.as_view(), name="expenses_export_pdf"),
     path("admin-dashboard/reports/", views.ReportView.as_view(), name="reports"),
     path("admin-dashboard/reports/export.csv", views.ReportExportView.as_view(), name="reports_export"),
+    path("admin-dashboard/reports/export.pdf", views.ReportPdfExportView.as_view(), name="reports_export_pdf"),
 ]

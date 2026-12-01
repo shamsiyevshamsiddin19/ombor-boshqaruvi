@@ -1,0 +1,35 @@
+{% load wms i18n %}
+{# Usage: {% include "partials/pdf_export_modal.html" with pdf_url_name="inventory:expenses_export_pdf" %} #}
+<div x-data="{ open: false, start: '', end: '' }" class="inline-block">
+  <button type="button" @click="open = true" class="btn btn-secondary">
+    {% icon "download" 16 %} {% translate "PDF yuklab olish" %}
+  </button>
+
+  <div x-show="open" x-cloak x-transition.opacity.duration.150ms
+       class="fixed inset-0 z-50 flex items-center justify-center bg-ink/40 p-4"
+       @keydown.escape.window="open = false" role="dialog" aria-modal="true" aria-label="{% translate 'PDF yuklab olish' %}">
+    <div @click.outside="open = false"
+         x-show="open" x-transition.scale.duration.150ms
+         class="w-full max-w-sm rounded-[8px] border border-line bg-surface p-5 shadow-xl">
+      <h2 class="font-semibold text-ink" style="font-size:17px">{% translate "PDF yuklab olish" %}</h2>
+      <p class="mt-1 text-muted text-sm">{% translate "Qaysi sanadan qaysi sanagacha yuklab olmoqchisiz? Bo'sh qoldirsangiz, davr cheklanmaydi." %}</p>
+
+      <form method="get" action="{% url pdf_url_name %}" target="_blank" class="form-stack mt-4" @submit="open = false">
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="field-label" for="{{ pdf_url_name|slugify }}-start">{% translate "Sanadan" %}</label>
+            <input type="date" id="{{ pdf_url_name|slugify }}-start" name="start_date" class="control" x-model="start" :max="end || null">
+          </div>
+          <div>
+            <label class="field-label" for="{{ pdf_url_name|slugify }}-end">{% translate "Sanagacha" %}</label>
+            <input type="date" id="{{ pdf_url_name|slugify }}-end" name="end_date" class="control" x-model="end" :min="start || null">
+          </div>
+        </div>
+        <div class="flex gap-2 mt-2">
+          <button type="submit" class="btn btn-primary flex-1">{% icon "download" 16 %} {% translate "Yuklab olish" %}</button>
+          <button type="button" class="btn btn-ghost" @click="open = false">{% translate "Bekor qilish" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>

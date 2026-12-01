@@ -460,3 +460,21 @@ class ExpenseFilterForm(forms.Form):
             "month": data.get("month"),
             "category": data.get("category", ""),
         }
+
+
+class PdfDateRangeForm(forms.Form):
+    """Shared by the PDF export modals: pick a date range, either end optional."""
+
+    start_date = forms.DateField(
+        label=_("Sanadan"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
+    end_date = forms.DateField(
+        label=_("Sanagacha"), required=False, widget=forms.DateInput(attrs={"type": "date"})
+    )
+
+    def clean(self):
+        cleaned = super().clean()
+        start, end = cleaned.get("start_date"), cleaned.get("end_date")
+        if start and end and start > end:
+            self.add_error("end_date", _("Tugash sanasi boshlanish sanasidan oldin bo'lishi mumkin emas."))
+        return cleaned

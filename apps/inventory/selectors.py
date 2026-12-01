@@ -322,6 +322,8 @@ def filter_transactions(
     qs: QuerySet[InventoryTransaction] | None = None,
     *,
     month: dt.date | None = None,
+    start_date: dt.date | None = None,
+    end_date: dt.date | None = None,
     category: str = "",
     user_id: int | None = None,
     material_id: int | None = None,
@@ -333,6 +335,10 @@ def filter_transactions(
     if month:
         start, end = month_bounds(month.year, month.month)
         qs = qs.filter(created_at__gte=start, created_at__lt=end)
+    if start_date:
+        qs = qs.filter(created_at__date__gte=start_date)
+    if end_date:
+        qs = qs.filter(created_at__date__lte=end_date)
     if category:
         qs = qs.filter(material__category=category)
     if user_id:
@@ -394,14 +400,20 @@ def filter_expenses(
     qs: QuerySet[OperatingExpense] | None = None,
     *,
     month: dt.date | None = None,
+    start_date: dt.date | None = None,
+    end_date: dt.date | None = None,
     category: str = "",
 ) -> QuerySet[OperatingExpense]:
     qs = qs if qs is not None else OperatingExpense.objects.all()
     qs = qs.select_related("created_by")
     if month:
-        start_date = dt.date(month.year, month.month, 1)
-        end_date = dt.date(month.year + (month.month == 12), month.month % 12 + 1, 1)
-        qs = qs.filter(expense_date__gte=start_date, expense_date__lt=end_date)
+        month_start = dt.date(month.year, month.month, 1)
+        month_end = dt.date(month.year + (month.month == 12), month.month % 12 + 1, 1)
+        qs = qs.filter(expense_date__gte=month_start, expense_date__lt=month_end)
+    if start_date:
+        qs = qs.filter(expense_date__gte=start_date)
+    if end_date:
+        qs = qs.filter(expense_date__lte=end_date)
     if category:
         qs = qs.filter(category=category)
     return qs

@@ -6,7 +6,7 @@ from django.contrib import messages
 from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.http import JsonResponse, StreamingHttpResponse
+from django.http import HttpResponseBadRequest, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect
 from django.template.response import TemplateResponse
 from django.urls import reverse
@@ -29,6 +29,7 @@ from .forms import (
     KirimForm,
     MaterialForm,
     OffcutForm,
+    PdfDateRangeForm,
     ReportFilterForm,
     WithdrawOffcutForm,
     WithdrawWholeForm,
@@ -47,7 +48,8 @@ from .models import (
     transaction_type_label,
     unit_short_label,
 )
-from .templatetags.wms import month_name
+from .pdf_export import format_period_label, pdf_response, render_pdf_table
+from .templatetags.wms import month_name, qty, usd
 
 
 def apply_service_errors(form, exc: ValidationError) -> None:
@@ -764,6 +766,76 @@ class ReportExportView(WarehouseAdminRequiredMixin, View):
         response = StreamingHttpResponse(rows(), content_type="text/csv; charset=utf-8")
         response["Content-Disposition"] = f'attachment; filename="{filename}"'
         return response
+
+
+class ExpensePdfExportView(WarehouseAdminRequiredMixin, View):
+    def get(self, request):
+        form = PdfDateRangeForm(request.GET)
+        if not form.is_valid():
+            return HttpResponseBadRequest(_("Sana oralig'i noto'g'ri."))
+        start, end = form.cleaned_data.get("start_date"), form.cleaned_data.get("end_date")
+        qs = selectors.filter_expenses(start_date=start, end_date=end)
+        totals = selectors.expense_totals(qs)
+
+        rows = [
+            [
+                exp.expense_date.strftime("%Y-%m-%d"),
+                expense_category_label(exp.category),
+                exp.title,
+                usd(exp.amount_usd),
+                exp.created_by.display_name,
+                exp.notes or "—",
+            ]
+            for exp in qs.order_by("expense_date", "pk").iterator(chunk_size=500)
+        ]
+        pdf_bytes = render_pdf_table(
+            title=_("Qo'shimcha xarajatlar"),
+            period_label=format_period_label(start, end, fallback=_("Barcha davr")),
+            headers=[_("Sana"), _("Turi"), _("Nomi"), _("Summa"), _("Kim kiritdi"), _("Izoh")],
+            rows=rows,
+            col_widths=[75, 90, 170, 75, 110, 1],
+            right_align_cols={3},
+            totals_row=["", "", _("Jami"), usd(totals["total_usd"]), "", ""],
+        )
+        filename = "qoshimcha-xarajatlar.pdf"
+        if start or end:
+            filename = f"qoshimcha-xarajatlar-{(start or end):%Y-%m-%d}.pdf"
+        return pdf_response(pdf_bytes, filename)
+
+
+class ReportPdfExportView(WarehouseAdminRequiredMixin, View):
+    def get(self, request):
+        form = PdfDateRangeForm(request.GET)
+        if not form.is_valid():
+            return HttpResponseBadRequest(_("Sana oralig'i noto'g'ri."))
+        start, end = form.cleaned_data.get("start_date"), form.cleaned_data.get("end_date")
+        qs = selectors.filter_transactions(start_date=start, end_date=end, include_corrections=True)
+        totals = selectors.transaction_totals(qs)
+
+        rows = [
+            [
+                timezone.localtime(txn.created_at).strftime("%Y-%m-%d %H:%M"),
+                transaction_type_label(txn.transaction_type),
+                txn.material.name,
+                f"{qty(txn.quantity_changed)} {unit_short_label(txn.movement_unit)}",
+                usd(txn.total_price_usd),
+                txn.user.display_name,
+            ]
+            for txn in qs.order_by("created_at", "pk").iterator(chunk_size=500)
+        ]
+        pdf_bytes = render_pdf_table(
+            title=_("Ombor harakatlari"),
+            period_label=format_period_label(start, end, fallback=_("Barcha davr")),
+            headers=[_("Sana"), _("Turi"), _("Material"), _("Miqdor"), _("Summa"), _("Ishchi")],
+            rows=rows,
+            col_widths=[100, 85, 170, 90, 80, 1],
+            right_align_cols={3, 4},
+            totals_row=["", "", _("Sof farq"), "", usd(totals["kirim_usd"] - totals["chiqim_usd"]), ""],
+        )
+        filename = "ombor-harakatlari.pdf"
+        if start or end:
+            filename = f"ombor-harakatlari-{(start or end):%Y-%m-%d}.pdf"
+        return pdf_response(pdf_bytes, filename)
 
 
 # ---------------------------------------------------------------------------

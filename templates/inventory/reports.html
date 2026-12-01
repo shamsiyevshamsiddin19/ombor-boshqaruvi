@@ -8,7 +8,10 @@
     <h1 class="font-bold text-[24px] leading-8 lg:text-[32px] lg:leading-10">{% translate "Oylik hisobot" %}</h1>
     <p class="mt-1 text-sm text-muted">{% if filter_form.month.errors %}{{ filter_form.month.errors|striptags }}{% elif f.month %}{{ f.month|date:"F Y" }}{% else %}{% translate "Barcha davr" %}{% endif %}</p>
   </div>
-  <a href="{% url 'inventory:reports_export' %}?{{ export_query }}" class="btn btn-secondary">{% icon "download" %} {% translate "CSV yuklab olish" %}</a>
+  <div class="flex items-center gap-2">
+    <a href="{% url 'inventory:reports_export' %}?{{ export_query }}" class="btn btn-secondary">{% icon "download" %} {% translate "CSV yuklab olish" %}</a>
+    {% include "partials/pdf_export_modal.html" with pdf_url_name="inventory:reports_export_pdf" %}
+  </div>
 </div>
 
 <details class="mt-4" {% if request.GET or filter_form.errors %}open{% endif %}>
