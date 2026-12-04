@@ -11,7 +11,9 @@ from datetime import date
 
 from django.http import HttpResponse
 from django.utils import timezone
+from django.utils.html import escape
 from reportlab.lib import colors
+from reportlab.lib.enums import TA_LEFT, TA_RIGHT
 from reportlab.lib.pagesizes import A4, landscape
 from reportlab.lib.styles import ParagraphStyle
 from reportlab.lib.units import mm
@@ -43,7 +45,8 @@ def _register_fonts() -> None:
 _INK = colors.HexColor("#09090b")
 _MUTED = colors.HexColor("#71717a")
 _LINE = colors.HexColor("#e4e4e7")
-_ZEBRA = colors.HexColor("#ececee")
+_ZEBRA = colors.HexColor("#f4f4f5")
+_TOTAL_BG = colors.HexColor("#f4f4f5")
 
 
 def render_pdf_table(
@@ -56,7 +59,12 @@ def render_pdf_table(
     right_align_cols: set[int] = frozenset(),
     totals_row: list[str] | None = None,
 ) -> bytes:
-    """A4 landscape, header band, zebra-striped rows, optional bold totals row at the bottom."""
+    """A4 landscape, header band, zebra-striped rows, optional bold totals row at the bottom.
+
+    ``col_widths`` are relative weights: the table always spans the full printable width,
+    so every column (the last one included) has room, and long text wraps inside its cell
+    instead of running past the table edge.
+    """
     _register_fonts()
     import io
 
@@ -67,7 +75,7 @@ def render_pdf_table(
         leftMargin=14 * mm,
         rightMargin=14 * mm,
         topMargin=14 * mm,
-        bottomMargin=14 * mm,
+        bottomMargin=16 * mm,
         title=title,
     )
 
@@ -76,56 +84,89 @@ def render_pdf_table(
     title_style = ParagraphStyle("title", fontName=_FONT_BOLD, fontSize=16, leading=20, textColor=_INK, spaceAfter=4)
     subtitle_style = ParagraphStyle("subtitle", fontName=_FONT_REGULAR, fontSize=10, leading=14, textColor=_MUTED)
 
+    def cell_style(name: str, *, bold: bool = False, right: bool = False, color=_INK) -> ParagraphStyle:
+        return ParagraphStyle(
+            name,
+            fontName=_FONT_BOLD if bold else _FONT_REGULAR,
+            fontSize=9,
+            leading=12,
+            textColor=color,
+            alignment=TA_RIGHT if right else TA_LEFT,
+        )
+
+    body = {False: cell_style("body"), True: cell_style("body-r", right=True)}
+    head = {
+        False: cell_style("head", bold=True, color=colors.white),
+        True: cell_style("head-r", bold=True, right=True, color=colors.white),
+    }
+    total = {False: cell_style("total", bold=True), True: cell_style("total-r", bold=True, right=True)}
+
+    def as_row(values: list, styles: dict) -> list:
+        # Paragraphs wrap long names and notes within their column; text is escaped for reportlab markup.
+        return [Paragraph(escape(str(value if value is not None else "")), styles[i in right_align_cols])
+                for i, value in enumerate(values)]
+
     story = [
-        Paragraph(title, title_style),
-        Paragraph(period_label, subtitle_style),
+        Paragraph(escape(title), title_style),
+        Paragraph(escape(period_label), subtitle_style),
         Spacer(1, 10),
     ]
 
-    table_data = [headers] + rows
+    table_data = [as_row(headers, head)] + [as_row(row, body) for row in rows]
+    if not rows:
+        empty = Paragraph(escape(_EMPTY_TEXT), cell_style("empty", color=_MUTED))
+        table_data.append([empty] + [""] * (len(headers) - 1))
     if totals_row:
-        table_data.append(totals_row)
+        table_data.append(as_row(totals_row, total))
 
-    table = Table(table_data, colWidths=col_widths, repeatRows=1)
+    weight = sum(col_widths) or 1
+    widths = [doc.width * w / weight for w in col_widths]
+    table = Table(table_data, colWidths=widths, repeatRows=1, hAlign="LEFT")
+
+    last = len(table_data) - 1
+    body_end = last - 1 if totals_row else last
     style = [
-        ("FONTNAME", (0, 0), (-1, -1), _FONT_REGULAR),
-        ("FONTNAME", (0, 0), (-1, 0), _FONT_BOLD),
-        ("FONTSIZE", (0, 0), (-1, -1), 9),
-        ("TEXTCOLOR", (0, 0), (-1, -1), _INK),
         ("BACKGROUND", (0, 0), (-1, 0), _INK),
-        ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-        ("ROWBACKGROUNDS", (0, 1), (-1, len(table_data) - (2 if totals_row else 1)), [colors.white, _ZEBRA]),
-        ("LINEBELOW", (0, 0), (-1, 0), 0.75, _INK),
-        ("LINEBELOW", (0, 1), (-1, -1), 0.5, _LINE),
-        ("TOPPADDING", (0, 0), (-1, -1), 6),
-        ("BOTTOMPADDING", (0, 0), (-1, -1), 6),
-        ("LEFTPADDING", (0, 0), (-1, -1), 8),
-        ("RIGHTPADDING", (0, 0), (-1, -1), 8),
+        ("ROWBACKGROUNDS", (0, 1), (-1, body_end), [colors.white, _ZEBRA]),
+        ("LINEBELOW", (0, 1), (-1, body_end), 0.5, _LINE),
+        # Horizontal rules only: a full box would be left open at every page break.
+        ("LINEBELOW", (0, -1), (-1, -1), 0.75, _INK),
+        ("TOPPADDING", (0, 0), (-1, -1), 5),
+        ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+        ("LEFTPADDING", (0, 0), (-1, -1), 7),
+        ("RIGHTPADDING", (0, 0), (-1, -1), 7),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
     ]
-    for col in right_align_cols:
-        style.append(("ALIGN", (col, 0), (col, -1), "RIGHT"))
+    if not rows:
+        style.append(("SPAN", (0, 1), (-1, 1)))
     if totals_row:
-        last = len(table_data) - 1
         style += [
-            ("FONTNAME", (0, last), (-1, last), _FONT_BOLD),
-            ("LINEABOVE", (0, last), (-1, last), 0.75, _INK),
-            ("BACKGROUND", (0, last), (-1, last), colors.white),
+            ("BACKGROUND", (0, last), (-1, last), _TOTAL_BG),
+            ("LINEABOVE", (0, last), (-1, last), 1, _INK),
         ]
     table.setStyle(TableStyle(style))
     story.append(table)
 
+    page_width = landscape(A4)[0]
+
     def _footer(canvas, _doc) -> None:
         canvas.saveState()
+        canvas.setStrokeColor(_LINE)
+        canvas.setLineWidth(0.5)
+        canvas.line(14 * mm, 11 * mm, page_width - 14 * mm, 11 * mm)
         canvas.setFont(_FONT_REGULAR, 8)
         canvas.setFillColor(_MUTED)
         stamp = timezone.localtime().strftime("%Y-%m-%d %H:%M")
-        canvas.drawString(14 * mm, 8 * mm, f"Yaratildi: {stamp}")
-        canvas.drawRightString(landscape(A4)[0] - 14 * mm, 8 * mm, f"{canvas.getPageNumber()}-bet")
+        canvas.drawString(14 * mm, 7 * mm, f"{title} · Yaratildi: {stamp}")
+        canvas.drawRightString(page_width - 14 * mm, 7 * mm, f"{canvas.getPageNumber()}-bet")
         canvas.restoreState()
 
     doc.build(story, onFirstPage=_footer, onLaterPages=_footer)
     return buffer.getvalue()
+
+
+#: Shown in place of rows when the chosen period has none.
+_EMPTY_TEXT = "Tanlangan davrda yozuv yo'q."
 
 
 def pdf_response(pdf_bytes: bytes, filename: str) -> HttpResponse:
