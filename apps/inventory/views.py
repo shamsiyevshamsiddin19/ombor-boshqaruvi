@@ -793,7 +793,7 @@ class ExpensePdfExportView(WarehouseAdminRequiredMixin, View):
             period_label=format_period_label(start, end, fallback=_("Barcha davr")),
             headers=[_("Sana"), _("Turi"), _("Nomi"), _("Summa"), _("Kim kiritdi"), _("Izoh")],
             rows=rows,
-            col_widths=[75, 90, 170, 75, 110, 1],
+            col_widths=[0.9, 1.1, 2.4, 1.0, 1.5, 2.4],  # relative: the table fills the page
             right_align_cols={3},
             totals_row=["", "", _("Jami"), usd(totals["total_usd"]), "", ""],
         )
@@ -828,7 +828,7 @@ class ReportPdfExportView(WarehouseAdminRequiredMixin, View):
             period_label=format_period_label(start, end, fallback=_("Barcha davr")),
             headers=[_("Sana"), _("Turi"), _("Material"), _("Miqdor"), _("Summa"), _("Ishchi")],
             rows=rows,
-            col_widths=[100, 85, 170, 90, 80, 1],
+            col_widths=[1.3, 1.0, 2.6, 1.0, 1.0, 1.5],  # relative: the table fills the page
             right_align_cols={3, 4},
             totals_row=["", "", _("Sof farq"), "", usd(totals["kirim_usd"] - totals["chiqim_usd"]), ""],
         )
